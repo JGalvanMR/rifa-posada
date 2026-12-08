@@ -1,0 +1,13 @@
+[Unit]
+Description=Rifa Posada (web de boletos)
+After=network.target
+
+[Service]
+User=administrator
+WorkingDirectory=/home/administrator/rifa-posada
+ExecStart=/usr/bin/python3 /home/administrator/rifa-posada/app.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

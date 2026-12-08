@@ -38,7 +38,22 @@ RIFA_PORT=9000 RIFA_URL=http://servidor:9000/ python3 app.py
 - `RIFA_PORT`: puerto (por defecto `8085`).
 - `RIFA_URL`: dirección a la que apunta el QR en la primera ejecución; después se cambia desde el panel.
 - En el primer arranque se genera `admin.txt` (permiso 600) con la contraseña del panel. Cámbiala editando ese archivo.
-- Para dejarla como servicio, usa `systemd` con `ExecStart=/usr/bin/python3 /ruta/app.py`.
+- Para dejarla como servicio: ver la sección siguiente.
+
+## Servicio (systemd)
+
+`rifa-posada.service` es la unidad usada en `gabira1` (Ubuntu 18.04). Ajusta `User`, `WorkingDirectory` y `ExecStart` si cambias la ruta.
+
+```bash
+sudo cp rifa-posada.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now rifa-posada
+systemctl status rifa-posada      # estado
+journalctl -u rifa-posada         # registros
+sudo systemctl restart rifa-posada
+```
+
+Se reinicia sola si el proceso se cae y arranca con el servidor. La base de datos (`rifa.db`) queda en la carpeta de la aplicación.
 
 ## Seguridad y datos
 
