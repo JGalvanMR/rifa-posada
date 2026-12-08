@@ -11,11 +11,18 @@ Un solo archivo (`app.py`), Python 3.6+ con biblioteca estándar y SQLite. La ú
 3. **Entrega de boletos:** el organizador abre la fase «boletos». Los empleados escanean el QR de la pantalla (`/qr`), capturan su nómina, confirman su nombre y reciben su boleto.
 4. **Revelado:** el organizador abre «revelado». El servidor sortea al azar los premios entre quienes ya reclamaron su boleto (una sola vez). Los empleados vuelven a escanear el mismo QR y rascan su boleto en pantalla.
 
+## Diseño
+
+Sigue la imagen de mrlucky.com.mx (azul `#003ca6`, rojo `#db0632`, amarillo `#ffd52f`, tipografías Roboto y Pacifico, botones redondeados, logotipo) con tema navideño: luces, nieve, boleto dorado y confeti al ganar. Respeta `prefers-reduced-motion`.
+
+Todo se sirve desde `static/` (logotipos, `roboto.woff2` —Apache 2.0— y `pacifico.woff2` —SIL OFL—); no depende de Google ni de ningún CDN. Los logotipos son de Mr Lucky.
+
 ## Rutas
 
 | Ruta | Uso |
 |---|---|
 | `/` | Página pública del empleado |
+| `/static/*` | Logotipos y fuentes (lista fija de archivos) |
 | `/qr` | Pantalla con el QR para proyectar (se actualiza según la fase) |
 | `/admin` | Panel de administración (contraseña) |
 

@@ -196,29 +196,77 @@ def resumen():
 
 # ───────────────────────── HTML ─────────────────────────
 CSS = """
-*{box-sizing:border-box}body{margin:0;font-family:Arial,Helvetica,sans-serif;background:#0F2E4D;color:#0f172a;min-height:100vh}
-.wrap{max-width:460px;margin:0 auto;padding:20px}
-.card{background:#fff;border-radius:18px;padding:24px;box-shadow:0 10px 30px rgba(0,0,0,.25);text-align:center}
-h1{font-size:22px;margin:0 0 6px;color:#0F2E4D}h2{font-size:18px;margin:0 0 10px;color:#0F2E4D}
-p{margin:8px 0;line-height:1.4}.muted{color:#64748b;font-size:14px}
-input[type=text],input[type=number],input[type=password],textarea{width:100%;padding:14px;font-size:20px;border:2px solid #cbd5e1;border-radius:12px;text-align:center}
-textarea{font-size:14px;text-align:left;min-height:120px}
-button{width:100%;padding:15px;margin-top:12px;font-size:17px;font-weight:bold;border:0;border-radius:12px;background:#E07B1A;color:#fff;cursor:pointer}
-button.sec{background:#e2e8f0;color:#0F2E4D}button:disabled{opacity:.5}
-.err{color:#b91c1c;font-weight:bold}.ok{color:#15803d;font-weight:bold}
-.boleto{font-size:64px;font-weight:bold;color:#E07B1A;letter-spacing:3px;margin:6px 0}
-.nombre{font-size:20px;font-weight:bold;margin:10px 0}
+@font-face{font-family:"Roboto";src:url("static/roboto.woff2") format("woff2");font-weight:100 900;font-display:swap}
+@font-face{font-family:"Pacifico";src:url("static/pacifico.woff2") format("woff2");font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Roboto",Arial,sans-serif;color:#333133;min-height:100vh;overflow-x:hidden;
+ background:radial-gradient(ellipse at 50% 0%,#0a55d6 0%,#003ca6 45%,#01297a 100%) fixed}
+.wrap{max-width:460px;margin:0 auto;padding:54px 18px 28px;position:relative;z-index:2}
+.pac{font-family:"Pacifico",cursive;font-weight:400}
+.card{background:#fff;border-radius:30px 30px 18px 18px;padding:0 24px 26px;box-shadow:0 14px 34px rgba(0,0,0,.35);text-align:center;overflow:hidden}
+.cane{height:10px;margin:0 -24px 14px;background:repeating-linear-gradient(135deg,#db0632 0 12px,#fff 12px 24px)}
+.logo{width:92px;height:auto;display:block;margin:4px auto 0}
+.titulo{font-family:"Pacifico",cursive;font-size:34px;line-height:1.15;color:#db0632;margin:2px 0 0}
+.sub{font-size:13px;letter-spacing:2px;text-transform:uppercase;font-weight:700;color:#003ca6;margin:2px 0 16px}
+h2{font-size:18px;margin:0 0 10px;color:#003ca6}h1{font-size:22px;margin:0 0 6px;color:#003ca6}
+p{margin:8px 0;line-height:1.45}.muted{color:#7c8ba0;font-size:14px}
+input[type=text],input[type=number],input[type=password],textarea{width:100%;padding:14px;font-size:20px;font-family:inherit;border:2px solid #cfd8e3;border-radius:30px;text-align:center;outline:none;color:#333133}
+input:focus,textarea:focus{border-color:#003ca6}
+textarea{font-size:14px;text-align:left;min-height:120px;border-radius:16px}
+button{width:100%;padding:15px;margin-top:12px;font-size:17px;font-weight:700;font-family:inherit;border:0;border-radius:30px;background:#db0632;color:#fff;cursor:pointer;box-shadow:0 4px 0 #a50324}
+button:active{transform:translateY(2px);box-shadow:0 2px 0 #a50324}
+button.sec{background:#e9ebee;color:#003ca6;box-shadow:0 4px 0 #cfd4da}button:disabled{opacity:.5}
+.err{color:#db0632;font-weight:700}.ok{color:#23b557;font-weight:700;font-size:18px}
+.nombre{font-size:19px;font-weight:700;margin:10px 0;color:#003ca6}
 .hide{display:none}
-#rasca{position:relative;width:300px;height:170px;margin:14px auto;border-radius:14px;overflow:hidden;background:#fffbeb;border:3px dashed #E07B1A}
-#premio{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px;font-size:22px;font-weight:bold;color:#0F2E4D}
-#cv{position:absolute;inset:0;touch-action:none;cursor:pointer}
+.pie{text-align:center;color:#fff;opacity:.85;font-size:13px;margin-top:16px}
+/* boleto dorado */
+.ticket{position:relative;margin:12px auto;padding:16px 10px 14px;border-radius:16px;border:3px dashed #db0632;
+ background:linear-gradient(135deg,#ffd52f 0%,#ffeb99 50%,#ffd52f 100%);box-shadow:0 6px 16px rgba(165,3,36,.25)}
+.ticket:before,.ticket:after{content:"";position:absolute;top:50%;width:22px;height:22px;margin-top:-11px;background:#fff;border-radius:50%}
+.ticket:before{left:-14px}.ticket:after{right:-14px}
+.t-top{font-size:12px;letter-spacing:2px;font-weight:700;color:#a50324}
+.boleto{font-size:64px;font-weight:700;color:#003ca6;letter-spacing:3px;line-height:1.1;text-shadow:2px 2px 0 rgba(255,255,255,.7)}
+.ticket .nombre{margin:4px 0 0;font-size:16px;color:#7a1226}
+/* rascar */
+#rasca{position:relative;width:300px;height:170px;margin:14px auto;border-radius:16px;overflow:hidden;background:linear-gradient(135deg,#fffbe6,#fff);border:3px dashed #db0632}
+#premio{position:absolute;left:0;right:0;top:0;bottom:0;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px;font-size:22px;font-weight:700;color:#003ca6}
+#premio .fel{font-family:"Pacifico",cursive;font-weight:400;font-size:26px;color:#db0632;margin-bottom:4px}
+#cv{position:absolute;left:0;top:0;width:100%;height:100%;touch-action:none;cursor:pointer}
+/* luces y nieve */
+.lights{position:fixed;top:0;left:0;right:0;height:40px;z-index:5;pointer-events:none;display:flex;justify-content:space-around;
+ background:linear-gradient(#0a1f4d,#0a1f4d) 0 4px/100% 2px no-repeat}
+.lights i{display:block;width:12px;height:18px;margin-top:5px;border-radius:50% 50% 50% 50%/55% 55% 45% 45%;animation:tw 1.6s ease-in-out infinite}
+.lights i:nth-child(4n+1){background:#db0632;box-shadow:0 0 10px 3px rgba(219,6,50,.7)}
+.lights i:nth-child(4n+2){background:#ffd52f;box-shadow:0 0 10px 3px rgba(255,213,47,.7);animation-delay:.4s}
+.lights i:nth-child(4n+3){background:#23b557;box-shadow:0 0 10px 3px rgba(35,181,87,.7);animation-delay:.8s}
+.lights i:nth-child(4n){background:#00a6dc;box-shadow:0 0 10px 3px rgba(0,166,220,.7);animation-delay:1.2s}
+@keyframes tw{0%,100%{opacity:1}50%{opacity:.35}}
+.snow{position:fixed;left:0;top:0;right:0;bottom:0;z-index:1;pointer-events:none;overflow:hidden}
+.snow b{position:absolute;top:-30px;color:#fff;font-weight:400;animation:fall linear infinite}
+@keyframes fall{0%{transform:translate(0,-30px)}50%{transform:translate(24px,52vh)}100%{transform:translate(-12px,108vh)}}
+.confeti{position:fixed;left:0;top:0;right:0;bottom:0;z-index:20;pointer-events:none;overflow:hidden}
+.confeti i{position:absolute;top:-16px;width:9px;height:14px;animation:cae linear forwards}
+@keyframes cae{to{transform:translateY(112vh) rotate(720deg)}}
+@media (prefers-reduced-motion:reduce){.snow b,.lights i,.confeti i{animation:none}}
 """
 
+LUCES = '<div class="lights">' + "<i></i>" * 16 + "</div>"
+
+NIEVE_JS = """(function(){if(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+var f=document.createElement('div');f.className='snow';document.body.appendChild(f);
+for(var i=0;i<26;i++){var s=document.createElement('b');s.textContent='\\u2744';
+s.style.left=(Math.random()*100)+'%';s.style.fontSize=(10+Math.random()*16)+'px';
+s.style.animationDuration=(9+Math.random()*9)+'s';s.style.animationDelay=(-Math.random()*16)+'s';
+s.style.opacity=0.5+Math.random()*0.5;f.appendChild(s);}})();"""
+
 PUBLICA = """<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><base href="%BASE%">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Rifa Posada</title><style>%CSS%</style></head><body>
-<div class="wrap"><div class="card">
-<h1>🎟️ Rifa de la Posada</h1>
-<div id="cerrada" class="hide"><p>Aún no inicia la entrega de boletos.</p><p class="muted">Esta pantalla se actualizará sola.</p></div>
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#003ca6">
+<title>Posada Navideña · Mr Lucky</title><style>%CSS%</style></head><body>%LUCES%
+<div class="wrap"><div class="card"><div class="cane"></div>
+<img class="logo" src="static/logo.png" alt="Mr. Lucky">
+<div class="titulo">Posada Navideña</div><div class="sub">Rifa de boletos</div>
+<div id="cerrada" class="hide"><p style="font-size:42px;margin:0">🎄</p><p>Aún no inicia la entrega de boletos.</p><p class="muted">Esta pantalla se actualizará sola.</p></div>
 <div id="paso1" class="hide">
  <p id="instr">Escribe tu número de nómina</p>
  <input type="number" id="nomina" inputmode="numeric" placeholder="Nómina" autocomplete="off">
@@ -231,8 +279,8 @@ PUBLICA = """<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><base hr
  <p id="msg2" class="err"></p>
 </div>
 <div id="paso3" class="hide">
- <p class="ok">¡Tu boleto está listo!</p><div class="nombre" id="nom3"></div>
- <p class="muted">TU BOLETO No.</p><div class="boleto" id="bol"></div>
+ <p class="ok">🎁 ¡Tu boleto está listo!</p>
+ <div class="ticket"><div class="t-top">🎄 BOLETO NAVIDEÑO 🎄</div><div class="boleto" id="bol"></div><div class="nombre" id="nom3"></div></div>
  <p>Conserva este número. Cuando los organizadores avisen, vuelve a escanear el QR para rascar tu boleto.</p>
 </div>
 <div id="paso4" class="hide">
@@ -240,14 +288,14 @@ PUBLICA = """<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><base hr
  <p id="txt4">¡Rasca tu boleto para descubrir tu premio!</p>
  <div id="rasca"><div id="premio"></div><canvas id="cv" width="300" height="170"></canvas></div>
 </div>
-</div></div>
+</div><div class="pie">Mr Lucky · Posada Navideña 2026 🎄</div></div>
 <script>
 var $=function(i){return document.getElementById(i)};
 var nomina=null,fase='cerrada',pasoActual='';
 function mostrar(id){['cerrada','paso1','paso2','paso3','paso4'].forEach(function(x){$(x).classList.toggle('hide',x!==id)});pasoActual=id;}
 function post(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).then(function(r){return r.json()});}
 function estado(){return fetch('api/estado').then(function(r){return r.json()}).then(function(e){
-  var prev=fase;fase=e.fase;
+  fase=e.fase;
   if(fase==='cerrada'){if(pasoActual!=='cerrada')mostrar('cerrada');}
   else if(pasoActual===''||pasoActual==='cerrada'){
     $('instr').textContent=fase==='revelado'?'Escribe tu número de nómina para rascar tu boleto':'Escribe tu número de nómina para recibir tu boleto';
@@ -272,42 +320,63 @@ $('b2').onclick=function(){
     try{localStorage.setItem('nomina',nomina);}catch(e){}
     if(fase==='revelado'){rascar(r);}else{$('nom3').textContent=r.nombre;$('bol').textContent=r.boleto;mostrar('paso3');}
   }).catch(function(){$('b2').disabled=false;$('msg2').textContent='Sin conexión. Intenta de nuevo.';});};
-function textoPremio(r){return r.premio?'<div style="font-size:15px">🎁 ¡FELICIDADES!</div>'+esc(r.premio):'<div style="font-size:34px">🎉</div><div style="font-size:18px">Gracias por participar</div><div style="font-size:14px;font-weight:normal">Esta vez no hubo premio</div>';}
 function esc(t){var d=document.createElement('div');d.textContent=t;return d.innerHTML;}
+function textoPremio(r){return r.premio?'<div class="fel">¡Felicidades!</div><div style="font-size:14px;font-weight:400">🎁 Ganaste</div>'+esc(r.premio):'<div style="font-size:34px">🎄</div><div class="fel" style="font-size:24px">¡Feliz Navidad!</div><div style="font-size:14px;font-weight:400">Gracias por participar</div>';}
+function confeti(){var c=['#db0632','#ffd52f','#00a6dc','#23b557','#ffffff'];var box=document.createElement('div');box.className='confeti';document.body.appendChild(box);
+  for(var i=0;i<70;i++){var p=document.createElement('i');p.style.left=(Math.random()*100)+'%';p.style.background=c[i%5];p.style.animationDuration=(2+Math.random()*2.5)+'s';p.style.animationDelay=(Math.random()*0.8)+'s';box.appendChild(p);}
+  setTimeout(function(){box.remove();},6500);}
 function rascar(r){
   $('nom4').textContent=r.nombre;$('bol4').textContent=r.boleto;$('premio').innerHTML=textoPremio(r);mostrar('paso4');
   var cv=$('cv'),ctx=cv.getContext('2d');
   if(r.rascado){cv.style.display='none';$('txt4').textContent=r.premio?'¡Este es tu premio!':'Resultado de tu boleto';return;}
-  var g=ctx.createLinearGradient(0,0,300,170);g.addColorStop(0,'#cbd5e1');g.addColorStop(.5,'#f1f5f9');g.addColorStop(1,'#94a3b8');
-  ctx.fillStyle=g;ctx.fillRect(0,0,300,170);ctx.fillStyle='#475569';ctx.font='bold 22px Arial';ctx.textAlign='center';ctx.fillText('RASCA AQUÍ',150,95);
+  var g=ctx.createLinearGradient(0,0,300,170);g.addColorStop(0,'#b8c4d6');g.addColorStop(0.5,'#f4f7fb');g.addColorStop(1,'#9fb0c8');
+  ctx.fillStyle=g;ctx.fillRect(0,0,300,170);
+  ctx.fillStyle='rgba(0,60,166,0.18)';ctx.font='26px Arial';ctx.textAlign='center';
+  for(var y=22;y<170;y+=44){for(var x=((y-22)%88===0?25:55);x<300;x+=60){ctx.fillText('\u2744',x,y+8);}}
+  ctx.fillStyle='#003ca6';ctx.font='bold 24px Roboto,Arial';ctx.fillText('RASCA AQUÍ',150,92);ctx.font='22px Arial';ctx.fillText('🎁',150,128);
   var down=false,hecho=false;
   function pos(e){var b=cv.getBoundingClientRect();var p=e.touches?e.touches[0]:e;return[(p.clientX-b.left)*300/b.width,(p.clientY-b.top)*170/b.height];}
   function raya(e){if(!down||hecho)return;e.preventDefault();var p=pos(e);ctx.globalCompositeOperation='destination-out';ctx.beginPath();ctx.arc(p[0],p[1],20,0,7);ctx.fill();}
   function medir(){var d=ctx.getImageData(0,0,300,170).data,t=0,v=0;for(var i=3;i<d.length;i+=160){t++;if(d[i]<20)v++;}return v/t;}
   function fin(){down=false;if(hecho)return;if(medir()>0.45){hecho=true;cv.style.transition='opacity .6s';cv.style.opacity=0;
     setTimeout(function(){cv.style.display='none';},650);$('txt4').textContent=r.premio?'¡Este es tu premio!':'Resultado de tu boleto';
-    post('api/rascado',{nomina:nomina});}}
+    post('api/rascado',{nomina:nomina});if(r.premio)confeti();}}
   cv.onmousedown=cv.ontouchstart=function(e){down=true;raya(e);};
   cv.onmousemove=cv.ontouchmove=raya;cv.onmouseup=cv.onmouseleave=cv.ontouchend=fin;}
-estado();setInterval(function(){if(pasoActual==='cerrada'||pasoActual==='')estado();else estado();},8000);
-try{var g=localStorage.getItem('nomina');if(g)$('nomina').value=g;}catch(e){}
-</script></body></html>""".replace("%CSS%", CSS)
+estado();setInterval(estado,8000);
+try{var g0=localStorage.getItem('nomina');if(g0)$('nomina').value=g0;}catch(e){}
+%NIEVE%
+</script></body></html>""".replace("%CSS%", CSS).replace("%LUCES%", LUCES).replace("%NIEVE%", NIEVE_JS)
 
 PANTALLA_QR = """<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><base href="%BASE%"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>QR Rifa</title><style>body{margin:0;background:#0F2E4D;color:#fff;font-family:Arial,sans-serif;text-align:center;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center}
-h1{font-size:5vmin;margin:0 0 2vmin}.qr{background:#fff;padding:3vmin;border-radius:3vmin}.qr img{width:60vmin;height:60vmin;display:block}p{font-size:3vmin;margin:2vmin 0 0}</style></head><body>
-<h1 id="t">🎟️ Rifa de la Posada</h1><div class="qr"><img id="q" src="qr.svg" alt="QR"></div><p id="s">Escanea el código</p><p id="u" style="font-size:2vmin;opacity:.7"></p>
+<title>QR · Posada Navideña</title><style>%CSS%
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;color:#fff;padding-top:5vmin;height:100vh}
+.lg{height:9vmin;margin:0}.tt{font-family:"Pacifico",cursive;font-size:7vmin;color:#ffd52f;margin:1vmin 0 0;text-shadow:0 .5vmin 0 rgba(0,0,0,.25)}
+.st{font-size:2.4vmin;letter-spacing:.5vmin;text-transform:uppercase;font-weight:700;margin:0 0 2vmin}
+.qb{background:#fff;padding:2.4vmin;border-radius:3.5vmin;border:1.2vmin solid transparent;
+ background:linear-gradient(#fff,#fff) padding-box,repeating-linear-gradient(135deg,#db0632 0 2vmin,#fff 2vmin 4vmin) border-box}
+.qb img{width:42vmin;height:42vmin;display:block}
+#s{font-size:4vmin;font-weight:700;margin:2.4vmin 0 0}#u{font-size:1.9vmin;opacity:.7;margin:.8vmin 0 0}
+</style></head><body>%LUCES%
+<img class="lg" src="static/logo-blanco.png" alt="Mr. Lucky">
+<div class="tt">Posada Navideña</div><div class="st">Rifa de boletos</div>
+<div class="qb"><img id="q" src="qr.svg" alt="QR"></div>
+<div id="s">Escanea el código</div><div id="u"></div>
 <script>function r(){fetch('api/estado').then(function(x){return x.json()}).then(function(e){
-var t={cerrada:'Muy pronto…',boletos:'📲 Escanea y obtén tu boleto',revelado:'🎁 ¡Escanea y rasca tu boleto!'};
+var t={cerrada:'🎄 Muy pronto…',boletos:'📲 Escanea y obtén tu boleto',revelado:'🎁 ¡Escanea y rasca tu boleto!'};
 document.getElementById('s').textContent=t[e.fase]||'';document.getElementById('u').textContent=e.url||'';}).catch(function(){});}
-r();setInterval(r,5000);</script></body></html>"""
+r();setInterval(r,5000);
+%NIEVE%
+</script></body></html>""".replace("%CSS%", CSS).replace("%LUCES%", LUCES).replace("%NIEVE%", NIEVE_JS)
 
 ADMIN = """<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><base href="%BASE%"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Admin Rifa</title><style>%CSS%
 .wrap{max-width:720px}.card{text-align:left;margin-bottom:16px}.row{display:flex;gap:10px;flex-wrap:wrap}.row button{flex:1;min-width:150px}
 .kv{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px}.kv b{color:#E07B1A;font-size:20px}pre{background:#f1f5f9;padding:10px;border-radius:8px;white-space:pre-wrap;font-size:13px}
-button.act{background:#15803d}button.danger{background:#b91c1c}</style></head><body><div class="wrap">
-<div id="login" class="card"><h1>Administración de la rifa</h1><input type="password" id="pw" placeholder="Contraseña"><button id="bl">Entrar</button><p id="el" class="err"></p></div>
+button.act{background:#15803d}button.danger{background:#b91c1c}.card{padding-top:22px}#login .cane{margin-top:-22px}.adm{display:flex;align-items:center;gap:14px;margin:0 0 16px;color:#fff}.adm img{height:54px}.adm .pac{font-size:26px;color:#ffd52f;line-height:1.1}.adm small{display:block;font-family:Roboto,Arial;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:#fff;opacity:.85}
+</style></head><body>%LUCES%<div class="wrap">
+<div class="adm"><img src="static/logo-blanco.png" alt="Mr. Lucky"><div><div class="pac">Posada Navideña</div><small>Administración de la rifa</small></div></div>
+<div id="login" class="card"><div class="cane"></div><h1>Acceso</h1><input type="password" id="pw" placeholder="Contraseña"><button id="bl">Entrar</button><p id="el" class="err"></p></div>
 <div id="panel" class="hide">
 <div class="card"><h2>Estado</h2><div class="kv" id="kv"></div><p id="faseTxt" class="muted"></p></div>
 <div class="card"><h2>1. Cargar participantes con boleto</h2><p class="muted">CSV exportado desde la app: «Participantes con boleto (.csv)». Se puede cargar varias veces; no duplica.</p>
@@ -338,8 +407,7 @@ document.querySelectorAll('[data-f]').forEach(function(b){b.onclick=function(){v
  if(f==='revelado'&&!confirm('Se realizará el sorteo entre quienes ya reclamaron su boleto. ¿Continuar?'))return;
  api('admin/api/fase',{fase:f}).then(function(r){show('rf',r);cargar();});};});
 fetch('admin/api/resumen').then(function(r){if(r.status===401){$('login').classList.remove('hide');}else{$('panel').classList.remove('hide');cargar();setInterval(cargar,5000);}});
-</script></body></html>""".replace("%CSS%", CSS)
-
+</script></body></html>""".replace("%CSS%", CSS).replace("%LUCES%", LUCES)
 
 # ───────────────────────── HTTP ─────────────────────────
 class Server(ThreadingMixIn, HTTPServer):
@@ -366,13 +434,17 @@ class H(BaseHTTPRequestHandler):
         b = self.headers.get("X-Rifa-Base") if self.client_address[0] == "127.0.0.1" else None
         return b if b and re.match(r"^/([A-Za-z0-9._-]+/)+$", b) and ".." not in b else "/"
 
+    STATIC = {"logo.png": "image/png", "logo-blanco.png": "image/png",
+              "roboto.woff2": "font/woff2", "pacifico.woff2": "font/woff2"}
+
     def _send(self, code, body, ctype="text/html; charset=utf-8", extra=None):
         if isinstance(body, str):
             body = body.encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
+        if "Cache-Control" not in (extra or {}):
+            self.send_header("Cache-Control", "no-store")
         for k, v in (extra or {}).items():
             self.send_header(k, v)
         self.end_headers()
@@ -403,6 +475,9 @@ class H(BaseHTTPRequestHandler):
             elif p == "/api/estado":
                 with db() as c:
                     self._json({"fase": cfg(c, "fase"), "url": cfg(c, "url")})
+            elif p.startswith("/static/") and p[8:] in self.STATIC:
+                with open(os.path.join(BASE, "static", p[8:]), "rb") as f:
+                    self._send(200, f.read(), self.STATIC[p[8:]], {"Cache-Control": "public, max-age=86400"})
             elif p == "/qr":
                 self._send(200, PANTALLA_QR.replace("%BASE%", self._base()))
             elif p == "/qr.svg":
