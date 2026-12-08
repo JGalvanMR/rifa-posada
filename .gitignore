@@ -1,0 +1,7 @@
+# Datos y secretos del evento: nunca al repositorio
+rifa.db
+rifa.db-*
+admin.txt
+run.log
+__pycache__/
+*.pyc
