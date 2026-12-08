@@ -55,9 +55,24 @@ sudo systemctl restart rifa-posada
 
 Se reinicia sola si el proceso se cae y arranca con el servidor. La base de datos (`rifa.db`) queda en la carpeta de la aplicación.
 
+## Publicación detrás de Apache (puerto compartido)
+
+Si el servidor ya expone Apache hacia internet (por ejemplo el puerto 81), la rifa se puede publicar bajo `/rifa/` sin abrir otro puerto ni cambiar la configuración de Apache. Requiere PHP en Apache.
+
+```bash
+sudo mkdir -p /var/www/html/rifa
+sudo install -m 644 apache/index.php /var/www/html/rifa/index.php
+```
+
+`apache/index.php` reenvía `/rifa/index.php/...` al servicio local (`127.0.0.1:8085`). La URL pública queda como `http://IP-PUBLICA:81/rifa/index.php/`; escríbela en el panel («URL que lleva el QR»). Para quitarla: `sudo rm -r /var/www/html/rifa`.
+
+La aplicación toma la ruta base del encabezado `X-Rifa-Base` (solo si la petición viene de 127.0.0.1) y usa direcciones relativas, por lo que funciona igual directo o detrás del reenvío.
+
 ## Seguridad y datos
 
 - Los datos de empleados (nómina, nombre, departamento) son de uso interno: aloja el servicio solo en un servidor de la empresa.
 - Los teléfonos deben poder alcanzar la URL del QR (misma red Wi-Fi o una dirección publicada por TI).
-- La nómina es la única credencial del empleado; la página muestra el nombre para que confirme su identidad.
+- La nómina es la única credencial del empleado. La página pública muestra el nombre **enmascarado** (2 primeras letras de cada palabra, p. ej. «GO*** JA*** AL***») para que se reconozca sin exponer el nombre completo.
+- El inicio de sesión del panel se bloquea 10 minutos tras 5 intentos fallidos por IP (30 en total entre todas las IP).
+- Es HTTP sin cifrar; publícala solo durante el evento y retira el acceso al terminar.
 - `rifa.db`, `admin.txt` y los registros están en `.gitignore`. No subas credenciales ni datos de empleados.

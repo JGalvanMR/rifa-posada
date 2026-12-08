@@ -71,6 +71,31 @@ def now():
     return time.strftime("%Y-%m-%d %H:%M:%S")
 
 
+def enmascarar(nombre):
+    """Muestra solo las 2 primeras letras de cada palabra: GONZALEZ JARAMILLO -> GO*** JA***"""
+    out = []
+    for w in (nombre or "").split():
+        out.append(w if len(w) <= 2 else w[:2] + "***")
+    return " ".join(out)
+
+
+FALLOS = {}
+FALLOS_GLOBAL = []
+VENTANA = 600
+
+
+def login_bloqueado(ip):
+    ahora = time.time()
+    FALLOS[ip] = [t for t in FALLOS.get(ip, []) if ahora - t < VENTANA]
+    FALLOS_GLOBAL[:] = [t for t in FALLOS_GLOBAL if ahora - t < VENTANA]
+    return len(FALLOS[ip]) >= 5 or len(FALLOS_GLOBAL) >= 30
+
+
+def registrar_fallo(ip):
+    FALLOS.setdefault(ip, []).append(time.time())
+    FALLOS_GLOBAL.append(time.time())
+
+
 def boleto_txt(n):
     return "%04d" % n
 
@@ -189,7 +214,7 @@ button.sec{background:#e2e8f0;color:#0F2E4D}button:disabled{opacity:.5}
 #cv{position:absolute;inset:0;touch-action:none;cursor:pointer}
 """
 
-PUBLICA = """<!DOCTYPE html><html lang="es"><head><meta charset="utf-8">
+PUBLICA = """<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><base href="%BASE%">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Rifa Posada</title><style>%CSS%</style></head><body>
 <div class="wrap"><div class="card">
 <h1>🎟️ Rifa de la Posada</h1>
@@ -221,7 +246,7 @@ var $=function(i){return document.getElementById(i)};
 var nomina=null,fase='cerrada',pasoActual='';
 function mostrar(id){['cerrada','paso1','paso2','paso3','paso4'].forEach(function(x){$(x).classList.toggle('hide',x!==id)});pasoActual=id;}
 function post(u,b){return fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(b||{})}).then(function(r){return r.json()});}
-function estado(){return fetch('/api/estado').then(function(r){return r.json()}).then(function(e){
+function estado(){return fetch('api/estado').then(function(r){return r.json()}).then(function(e){
   var prev=fase;fase=e.fase;
   if(fase==='cerrada'){if(pasoActual!=='cerrada')mostrar('cerrada');}
   else if(pasoActual===''||pasoActual==='cerrada'){
@@ -231,7 +256,7 @@ function estado(){return fetch('/api/estado').then(function(r){return r.json()})
 $('b1').onclick=function(){
   var n=$('nomina').value.trim();if(!n){return;}
   $('b1').disabled=true;$('msg1').textContent='';
-  post('/api/identificar',{nomina:n}).then(function(r){
+  post('api/identificar',{nomina:n}).then(function(r){
     $('b1').disabled=false;
     if(!r.ok){$('msg1').textContent=r.msg;return;}
     nomina=n;$('nom').textContent=r.nombre;mostrar('paso2');
@@ -240,7 +265,7 @@ $('nomina').onkeydown=function(e){if(e.key==='Enter')$('b1').click();};
 $('b2n').onclick=function(){mostrar('paso1');};
 $('b2').onclick=function(){
   $('b2').disabled=true;$('msg2').textContent='';
-  var url=fase==='revelado'?'/api/premio':'/api/reclamar';
+  var url=fase==='revelado'?'api/premio':'api/reclamar';
   post(url,{nomina:nomina}).then(function(r){
     $('b2').disabled=false;
     if(!r.ok){$('msg2').textContent=r.msg;return;}
@@ -261,23 +286,23 @@ function rascar(r){
   function medir(){var d=ctx.getImageData(0,0,300,170).data,t=0,v=0;for(var i=3;i<d.length;i+=160){t++;if(d[i]<20)v++;}return v/t;}
   function fin(){down=false;if(hecho)return;if(medir()>0.45){hecho=true;cv.style.transition='opacity .6s';cv.style.opacity=0;
     setTimeout(function(){cv.style.display='none';},650);$('txt4').textContent=r.premio?'¡Este es tu premio!':'Resultado de tu boleto';
-    post('/api/rascado',{nomina:nomina});}}
+    post('api/rascado',{nomina:nomina});}}
   cv.onmousedown=cv.ontouchstart=function(e){down=true;raya(e);};
   cv.onmousemove=cv.ontouchmove=raya;cv.onmouseup=cv.onmouseleave=cv.ontouchend=fin;}
 estado();setInterval(function(){if(pasoActual==='cerrada'||pasoActual==='')estado();else estado();},8000);
 try{var g=localStorage.getItem('nomina');if(g)$('nomina').value=g;}catch(e){}
 </script></body></html>""".replace("%CSS%", CSS)
 
-PANTALLA_QR = """<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+PANTALLA_QR = """<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><base href="%BASE%"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>QR Rifa</title><style>body{margin:0;background:#0F2E4D;color:#fff;font-family:Arial,sans-serif;text-align:center;min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center}
 h1{font-size:5vmin;margin:0 0 2vmin}.qr{background:#fff;padding:3vmin;border-radius:3vmin}.qr img{width:60vmin;height:60vmin;display:block}p{font-size:3vmin;margin:2vmin 0 0}</style></head><body>
-<h1 id="t">🎟️ Rifa de la Posada</h1><div class="qr"><img id="q" src="/qr.svg" alt="QR"></div><p id="s">Escanea el código</p><p id="u" style="font-size:2vmin;opacity:.7"></p>
-<script>function r(){fetch('/api/estado').then(function(x){return x.json()}).then(function(e){
+<h1 id="t">🎟️ Rifa de la Posada</h1><div class="qr"><img id="q" src="qr.svg" alt="QR"></div><p id="s">Escanea el código</p><p id="u" style="font-size:2vmin;opacity:.7"></p>
+<script>function r(){fetch('api/estado').then(function(x){return x.json()}).then(function(e){
 var t={cerrada:'Muy pronto…',boletos:'📲 Escanea y obtén tu boleto',revelado:'🎁 ¡Escanea y rasca tu boleto!'};
 document.getElementById('s').textContent=t[e.fase]||'';document.getElementById('u').textContent=e.url||'';}).catch(function(){});}
 r();setInterval(r,5000);</script></body></html>"""
 
-ADMIN = """<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+ADMIN = """<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><base href="%BASE%"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Admin Rifa</title><style>%CSS%
 .wrap{max-width:720px}.card{text-align:left;margin-bottom:16px}.row{display:flex;gap:10px;flex-wrap:wrap}.row button{flex:1;min-width:150px}
 .kv{display:grid;grid-template-columns:1fr 1fr;gap:6px 16px}.kv b{color:#E07B1A;font-size:20px}pre{background:#f1f5f9;padding:10px;border-radius:8px;white-space:pre-wrap;font-size:13px}
@@ -292,27 +317,27 @@ button.act{background:#15803d}button.danger{background:#b91c1c}</style></head><b
 <div class="card"><h2>3. Control del evento</h2><div class="row">
 <button class="sec" data-f="cerrada">Cerrar (en espera)</button><button class="act" data-f="boletos">Abrir entrega de boletos</button><button class="danger" data-f="revelado">Abrir revelado (sortea)</button></div>
 <p class="muted">«Abrir revelado» realiza el sorteo al azar entre quienes ya reclamaron su boleto y no se puede repetir.</p><pre id="rf" class="hide"></pre></div>
-<div class="card"><h2>4. Pantalla del evento y resultados</h2><div class="row"><button class="sec" onclick="window.open('/qr','_blank')">Abrir pantalla con QR</button>
-<button class="sec" onclick="location='/admin/api/ganadores.csv'">Descargar resultados (.csv)</button></div>
+<div class="card"><h2>4. Pantalla del evento y resultados</h2><div class="row"><button class="sec" onclick="window.open('qr','_blank')">Abrir pantalla con QR</button>
+<button class="sec" onclick="location='admin/api/ganadores.csv'">Descargar resultados (.csv)</button></div>
 <p class="muted">URL que lleva el QR (debe ser accesible desde los teléfonos):</p><input type="text" id="url" style="font-size:15px"><button id="bu" class="sec">Guardar URL</button></div>
 <div class="card"><h2>Reiniciar sorteo</h2><p class="muted">Borra premios asignados y resultados de rascado. Los boletos se conservan.</p><button id="br" class="danger">Reiniciar sorteo</button></div>
 </div></div><script>
 var $=function(i){return document.getElementById(i)};
 function api(u,b,m){return fetch(u,{method:m||'POST',headers:{'Content-Type':'application/json'},body:b===undefined?undefined:JSON.stringify(b)}).then(function(r){if(r.status===401){location.reload();}return r.json()});}
 function show(id,o){var e=$(id);e.classList.remove('hide');e.textContent=typeof o==='string'?o:JSON.stringify(o,null,1);}
-function cargar(){fetch('/admin/api/resumen').then(function(r){return r.json()}).then(function(s){
+function cargar(){fetch('admin/api/resumen').then(function(r){return r.json()}).then(function(s){
  $('kv').innerHTML='<span>Boletos registrados</span><b>'+s.registrados+'</b><span>Ya reclamaron su boleto</span><b>'+s.reclamados+'</b><span>Premios cargados</span><b>'+s.premios+'</b><span>Ganadores asignados</span><b>'+s.ganadores+'</b><span>Ya rascaron</span><b>'+s.rascados+'</b><span>Sorteo realizado</span><b>'+(s.sorteo?'Sí':'No')+'</b>';
  $('faseTxt').textContent='Fase actual: '+({cerrada:'en espera',boletos:'entrega de boletos',revelado:'revelado'}[s.fase]);if(document.activeElement!==$('url'))$('url').value=s.url;});}
-$('bl').onclick=function(){api('/admin/login',{password:$('pw').value}).then(function(r){if(r.ok){location.reload();}else{$('el').textContent='Contraseña incorrecta';}});};
+$('bl').onclick=function(){api('admin/login',{password:$('pw').value}).then(function(r){if(r.ok){location.reload();}else{$('el').textContent='Contraseña incorrecta';}});};
 $('pw').onkeydown=function(e){if(e.key==='Enter')$('bl').click();};
-$('bi').onclick=function(){var f=$('f1').files[0];if(!f){return;}var rd=new FileReader();rd.onload=function(){api('/admin/api/importar',{csv:rd.result}).then(function(r){show('ri',r);cargar();});};rd.readAsText(f,'utf-8');};
-$('bp').onclick=function(){api('/admin/api/premios',{texto:$('tp').value}).then(function(r){show('rp',r);cargar();});};
-$('bu').onclick=function(){api('/admin/api/url',{url:$('url').value}).then(function(r){show('rf',r);cargar();});};
-$('br').onclick=function(){if(confirm('¿Reiniciar el sorteo? Se borran los premios asignados.'))api('/admin/api/reiniciar',{}).then(function(r){show('rf',r);cargar();});};
+$('bi').onclick=function(){var f=$('f1').files[0];if(!f){return;}var rd=new FileReader();rd.onload=function(){api('admin/api/importar',{csv:rd.result}).then(function(r){show('ri',r);cargar();});};rd.readAsText(f,'utf-8');};
+$('bp').onclick=function(){api('admin/api/premios',{texto:$('tp').value}).then(function(r){show('rp',r);cargar();});};
+$('bu').onclick=function(){api('admin/api/url',{url:$('url').value}).then(function(r){show('rf',r);cargar();});};
+$('br').onclick=function(){if(confirm('¿Reiniciar el sorteo? Se borran los premios asignados.'))api('admin/api/reiniciar',{}).then(function(r){show('rf',r);cargar();});};
 document.querySelectorAll('[data-f]').forEach(function(b){b.onclick=function(){var f=b.getAttribute('data-f');
  if(f==='revelado'&&!confirm('Se realizará el sorteo entre quienes ya reclamaron su boleto. ¿Continuar?'))return;
- api('/admin/api/fase',{fase:f}).then(function(r){show('rf',r);cargar();});};});
-fetch('/admin/api/resumen').then(function(r){if(r.status===401){$('login').classList.remove('hide');}else{$('panel').classList.remove('hide');cargar();setInterval(cargar,5000);}});
+ api('admin/api/fase',{fase:f}).then(function(r){show('rf',r);cargar();});};});
+fetch('admin/api/resumen').then(function(r){if(r.status===401){$('login').classList.remove('hide');}else{$('panel').classList.remove('hide');cargar();setInterval(cargar,5000);}});
 </script></body></html>""".replace("%CSS%", CSS)
 
 
@@ -328,6 +353,18 @@ class H(BaseHTTPRequestHandler):
 
     def log_message(self, fmt, *args):
         pass
+
+    def _ip(self):
+        ip = self.client_address[0]
+        if ip == "127.0.0.1":
+            xff = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+            if re.match(r"^[0-9a-fA-F:.]{3,45}$", xff):
+                return xff
+        return ip
+
+    def _base(self):
+        b = self.headers.get("X-Rifa-Base") if self.client_address[0] == "127.0.0.1" else None
+        return b if b and re.match(r"^/([A-Za-z0-9._-]+/)+$", b) and ".." not in b else "/"
 
     def _send(self, code, body, ctype="text/html; charset=utf-8", extra=None):
         if isinstance(body, str):
@@ -362,12 +399,12 @@ class H(BaseHTTPRequestHandler):
         p = self.path.split("?")[0]
         try:
             if p == "/":
-                self._send(200, PUBLICA)
+                self._send(200, PUBLICA.replace("%BASE%", self._base()))
             elif p == "/api/estado":
                 with db() as c:
                     self._json({"fase": cfg(c, "fase"), "url": cfg(c, "url")})
             elif p == "/qr":
-                self._send(200, PANTALLA_QR)
+                self._send(200, PANTALLA_QR.replace("%BASE%", self._base()))
             elif p == "/qr.svg":
                 with db() as c:
                     url = cfg(c, "url")
@@ -375,7 +412,7 @@ class H(BaseHTTPRequestHandler):
                 segno.make(url, error="m").save(buf, kind="svg", scale=10, border=1)
                 self._send(200, buf.getvalue(), "image/svg+xml")
             elif p == "/admin":
-                self._send(200, ADMIN)
+                self._send(200, ADMIN.replace("%BASE%", self._base()))
             elif p.startswith("/admin/api/"):
                 if not self._es_admin():
                     return self._json({"ok": False}, 401)
@@ -403,10 +440,15 @@ class H(BaseHTTPRequestHandler):
         try:
             d = self._body_json()
             if p == "/admin/login":
+                ip = self._ip()
+                if login_bloqueado(ip):
+                    return self._json({"ok": False, "msg": "Demasiados intentos. Espera 10 minutos."}, 429)
                 if secrets.compare_digest(str(d.get("password", "")), admin_password()):
                     t = secrets.token_hex(16)
                     SESSIONS.add(t)
-                    return self._json({"ok": True}, extra={"Set-Cookie": "adm=%s; Path=/; HttpOnly; SameSite=Strict" % t})
+                    FALLOS.pop(ip, None)
+                    return self._json({"ok": True}, extra={"Set-Cookie": "adm=%s; Path=%s; HttpOnly; SameSite=Strict" % (t, self._base())})
+                registrar_fallo(ip)
                 time.sleep(1)
                 return self._json({"ok": False}, 401)
             if p.startswith("/admin/api/"):
@@ -462,7 +504,7 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/identificar":
             if not e:
                 return self._json({"ok": False, "msg": "No encontramos tu registro. Acércate con el personal del evento para confirmar tu asistencia."})
-            return self._json({"ok": True, "nombre": e["nombre"]})
+            return self._json({"ok": True, "nombre": enmascarar(e["nombre"])})
         if not e:
             return self._json({"ok": False, "msg": "No encontramos tu registro."})
         if p == "/api/reclamar":
@@ -471,13 +513,13 @@ class H(BaseHTTPRequestHandler):
                     return self._json({"ok": False, "msg": "La entrega de boletos no está abierta."})
                 with WRITE_LOCK, db() as c:
                     c.execute("UPDATE empleados SET entregado_en=? WHERE nomina=? AND entregado_en IS NULL", (now(), nomina))
-            return self._json({"ok": True, "nombre": e["nombre"], "boleto": boleto_txt(e["boleto"])})
+            return self._json({"ok": True, "nombre": enmascarar(e["nombre"]), "boleto": boleto_txt(e["boleto"])})
         if p == "/api/premio":
             if fase != "revelado":
                 return self._json({"ok": False, "msg": "Aún no se abre el revelado. Espera el aviso de los organizadores."})
             if e["entregado_en"] is None:
                 return self._json({"ok": False, "msg": "Tu boleto no se entregó durante la etapa de entrega, por lo que no participa en este sorteo. Acércate con el personal del evento."})
-            return self._json({"ok": True, "nombre": e["nombre"], "boleto": boleto_txt(e["boleto"]),
+            return self._json({"ok": True, "nombre": enmascarar(e["nombre"]), "boleto": boleto_txt(e["boleto"]),
                                "premio": e["premio"], "rascado": e["rascado_en"] is not None})
         if p == "/api/rascado":
             with WRITE_LOCK, db() as c:
