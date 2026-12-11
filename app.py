@@ -44,6 +44,8 @@ def init_db():
         CREATE TABLE IF NOT EXISTS premios(id INTEGER PRIMARY KEY AUTOINCREMENT, nombre TEXT NOT NULL);
         CREATE TABLE IF NOT EXISTS config(k TEXT PRIMARY KEY, v TEXT);
         """)
+        if "pantalla_en" not in [r[1] for r in c.execute("PRAGMA table_info(empleados)")]:
+            c.execute("ALTER TABLE empleados ADD COLUMN pantalla_en TEXT")
         for k, v in (("fase", "cerrada"), ("url", DEFAULT_URL), ("sorteo", "0")):
             c.execute("INSERT OR IGNORE INTO config(k,v) VALUES(?,?)", (k, v))
 
@@ -69,6 +71,11 @@ def admin_password():
 
 def now():
     return time.strftime("%Y-%m-%d %H:%M:%S")
+
+
+def now_ms():
+    t = time.time()
+    return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(t)) + (".%03d" % int((t % 1) * 1000))
 
 
 def enmascarar(nombre):
@@ -169,11 +176,11 @@ def guardar_premios(texto):
 
 def sortear(c):
     premios = [r["nombre"] for r in c.execute("SELECT nombre FROM premios ORDER BY id")]
-    elegibles = [r["nomina"] for r in c.execute("SELECT nomina FROM empleados WHERE entregado_en IS NOT NULL")]
+    elegibles = [r["nomina"] for r in c.execute("SELECT nomina FROM empleados")]
     rnd = secrets.SystemRandom()
     rnd.shuffle(elegibles)
     rnd.shuffle(premios)
-    c.execute("UPDATE empleados SET premio=NULL, rascado_en=NULL")
+    c.execute("UPDATE empleados SET premio=NULL, rascado_en=NULL, pantalla_en=NULL")
     for nomina, premio in zip(elegibles, premios):
         c.execute("UPDATE empleados SET premio=? WHERE nomina=?", (premio, nomina))
     set_cfg(c, "sorteo", "1")
@@ -191,7 +198,51 @@ def resumen():
             "premios": one("SELECT COUNT(*) FROM premios"),
             "ganadores": one("SELECT COUNT(*) FROM empleados WHERE premio IS NOT NULL"),
             "rascados": one("SELECT COUNT(*) FROM empleados WHERE rascado_en IS NOT NULL"),
+            "en_pantalla": one("SELECT COUNT(*) FROM empleados WHERE premio IS NOT NULL AND (pantalla_en IS NOT NULL OR rascado_en IS NOT NULL)"),
         }
+
+
+def sorteo_publico():
+    """Datos de la pantalla del sorteo: solo ganadores ya visibles (rascaron en su celular o los reveló el panel)."""
+    out = {"fase": None, "sorteo": False, "total": 0, "mostrados": 0, "ganadores": []}
+    with db() as c:
+        out["fase"] = cfg(c, "fase")
+        out["sorteo"] = cfg(c, "sorteo") == "1"
+        if out["fase"] != "revelado" or not out["sorteo"]:
+            return out
+        rows = c.execute("SELECT boleto, nombre, departamento, premio, rascado_en, pantalla_en "
+                         "FROM empleados WHERE premio IS NOT NULL").fetchall()
+    out["total"] = len(rows)
+    vis = []
+    for r in rows:
+        marcas = [t for t in (r["rascado_en"], r["pantalla_en"]) if t]
+        if marcas:
+            vis.append((min(marcas), r))
+    vis.sort(key=lambda x: (x[0], x[1]["boleto"]), reverse=True)
+    out["ganadores"] = [{"boleto": boleto_txt(r["boleto"]), "nombre": r["nombre"], "departamento": r["departamento"] or "",
+                         "premio": r["premio"], "celular": bool(r["rascado_en"])} for _, r in vis]
+    out["mostrados"] = len(vis)
+    return out
+
+
+def pantalla(accion, n=None):
+    with WRITE_LOCK, db() as c:
+        if cfg(c, "sorteo") != "1":
+            raise ValueError("Primero abre el revelado para realizar el sorteo")
+        if accion == "ocultar":
+            c.execute("UPDATE empleados SET pantalla_en=NULL")
+        elif accion in ("siguiente", "todos"):
+            pend = [r["nomina"] for r in c.execute(
+                "SELECT nomina FROM empleados WHERE premio IS NOT NULL AND pantalla_en IS NULL AND rascado_en IS NULL")]
+            if accion == "siguiente":
+                k = max(1, min(int(n or 1), 50))
+                secrets.SystemRandom().shuffle(pend)
+                pend = pend[:k]
+            for nom in pend:
+                c.execute("UPDATE empleados SET pantalla_en=? WHERE nomina=?", (now_ms(), nom))
+        else:
+            raise ValueError("Acción inválida")
+    return resumen()
 
 
 # ───────────────────────── HTML ─────────────────────────
@@ -369,6 +420,80 @@ r();setInterval(r,5000);
 %NIEVE%
 </script></body></html>""".replace("%CSS%", CSS).replace("%LUCES%", LUCES).replace("%NIEVE%", NIEVE_JS)
 
+PANTALLA_SORTEO = """<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><base href="%BASE%"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sorteo · Posada Navideña</title><style>%CSS%
+body{height:100vh;overflow:hidden;display:flex;flex-direction:column;color:#fff;padding:5.5vh 3vw 2vh}
+.hd{display:flex;align-items:center;justify-content:space-between;gap:2vw;position:relative;z-index:2}
+.hd img{height:9vh;display:block}
+.hd .tt{font-family:"Pacifico",cursive;font-size:7vh;color:#ffd52f;line-height:1.1;text-shadow:0 .5vh 0 rgba(0,0,0,.25)}
+.hd .st{font-size:2vh;letter-spacing:.4vh;text-transform:uppercase;font-weight:700;text-align:center}
+.cnt{text-align:right;font-size:2.4vh;font-weight:700;min-width:16vw}
+.cnt b{display:block;font-size:6.4vh;color:#ffd52f;line-height:1}
+#espera{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;position:relative;z-index:2}
+#espera .em{font-size:16vh;line-height:1}#espera .tx{font-family:"Pacifico",cursive;font-size:8vh;color:#ffd52f;margin-top:2vh}
+#espera .tx2{font-size:3vh;opacity:.85;margin-top:1.5vh}
+#grid{flex:1;display:grid;grid-template-columns:repeat(4,1fr);grid-template-rows:repeat(3,1fr);gap:1.6vh 1.2vw;margin-top:2.2vh;min-height:0;position:relative;z-index:2}
+.g{display:flex;align-items:center;gap:1vw;background:rgba(255,255,255,.97);color:#003ca6;border-radius:2vh;padding:1.2vh 1vw;border-left:1vw solid #db0632;overflow:hidden;animation:pop .6s ease-out;box-shadow:0 .8vh 2vh rgba(0,0,0,.3)}
+.gb{font-size:5.2vh;font-weight:900;color:#a50324;background:linear-gradient(135deg,#ffd52f,#ffeb99);border-radius:1.4vh;padding:.8vh .9vw;white-space:nowrap;letter-spacing:.2vh}
+.gi{min-width:0;flex:1}.gn{font-size:2.3vh;font-weight:700;line-height:1.15}.gd{font-size:1.7vh;color:#7c8ba0;margin-top:.2vh}
+.gp{font-size:2.6vh;font-weight:700;color:#db0632;margin-top:.5vh;line-height:1.15}
+#grid.hide,#espera.hide{display:none}
+#pg{text-align:center;font-size:2vh;opacity:.85;height:3vh;position:relative;z-index:2}
+@keyframes pop{0%{transform:scale(.6);opacity:0}70%{transform:scale(1.05)}100%{transform:scale(1);opacity:1}}
+#spot{position:fixed;left:0;top:0;right:0;bottom:0;z-index:12;background:radial-gradient(ellipse at 50% 30%,#0a55d6 0%,#01297a 80%);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;opacity:0;pointer-events:none;transition:opacity .5s;padding:4vh 6vw}
+#spot.on{opacity:1}
+#spot .f{font-family:"Pacifico",cursive;font-size:10vh;color:#ffd52f}
+#spot .b{font-size:6vh;font-weight:700;letter-spacing:.6vh;margin-top:1vh;color:#fff}
+#spot .bn{font-size:26vh;font-weight:900;line-height:1;color:#ffd52f;text-shadow:0 1vh 0 rgba(0,0,0,.3)}
+#spot .n{font-size:6.4vh;font-weight:700;margin-top:2vh}#spot .d{font-size:3.4vh;opacity:.85;margin-top:.5vh}
+#spot .p{font-size:7vh;font-weight:900;color:#fff;background:#db0632;border-radius:5vh;padding:1.6vh 4vw;margin-top:3.5vh}
+</style></head><body>%LUCES%
+<div class="hd"><img src="static/logo-blanco.png" alt="Mr. Lucky"><div><div class="tt">Sorteo Posada Navideña</div><div class="st">Resultados de la rifa</div></div>
+<div class="cnt"><span id="cl">Premios entregados</span><b id="cn">0</b></div></div>
+<div id="espera"><div class="em">🎄</div><div class="tx" id="et">Muy pronto…</div><div class="tx2" id="et2">El sorteo comenzará en unos momentos</div></div>
+<div id="grid" class="hide"></div><div id="pg"></div>
+<div id="spot"><div class="f">¡Felicidades!</div><div class="b">BOLETO</div><div class="bn" id="sb"></div><div class="n" id="sn"></div><div class="d" id="sd"></div><div class="p" id="sp"></div></div>
+<script>
+var $=function(i){return document.getElementById(i)};
+var vistos={},primera=true,lista=[],pag=0,cola=[],mostrando=false,PP=12;
+function esc(t){var d=document.createElement('div');d.textContent=t==null?'':t;return d.innerHTML;}
+function confeti(){var c=['#db0632','#ffd52f','#00a6dc','#23b557','#ffffff'];var box=document.createElement('div');box.className='confeti';document.body.appendChild(box);
+ for(var i=0;i<110;i++){var p=document.createElement('i');p.style.left=(Math.random()*100)+'%';p.style.background=c[i%5];p.style.animationDuration=(2+Math.random()*3)+'s';p.style.animationDelay=(Math.random()*1)+'s';box.appendChild(p);}
+ setTimeout(function(){box.remove();},7000);}
+function render(){
+ var np=Math.max(1,Math.ceil(lista.length/PP));if(pag>=np)pag=0;
+ var h='';lista.slice(pag*PP,pag*PP+PP).forEach(function(g){
+  h+='<div class="g"><div class="gb">'+esc(g.boleto)+'</div><div class="gi"><div class="gn">'+esc(g.nombre)+'</div><div class="gd">'+esc(g.departamento)+'</div><div class="gp">🎁 '+esc(g.premio)+'</div></div></div>';});
+ $('grid').innerHTML=h;
+ $('pg').textContent=np>1?('Página '+(pag+1)+' de '+np+' · los más recientes primero'):'';}
+function spot(){
+ if(mostrando||!cola.length)return;
+ var g=cola.shift();mostrando=true;
+ $('sb').textContent=g.boleto;$('sn').textContent=g.nombre;$('sd').textContent=g.departamento;$('sp').textContent='🎁 '+g.premio;
+ $('spot').classList.add('on');confeti();
+ setTimeout(function(){$('spot').classList.remove('on');setTimeout(function(){mostrando=false;pag=0;render();spot();},600);},7000);}
+function poll(){fetch('api/sorteo').then(function(r){return r.json()}).then(function(s){
+ var activo=s.fase==='revelado'&&s.sorteo,gan=s.ganadores||[];
+ $('cn').textContent=activo?(s.mostrados+' de '+s.total):'—';
+ var act={},nuevos=[];gan.forEach(function(g){act[g.boleto]=1;if(!vistos[g.boleto])nuevos.push(g);});vistos=act;
+ if(!primera&&nuevos.length&&nuevos.length<=4){cola=cola.concat(nuevos.reverse());}
+ primera=false;
+ if(!activo||!gan.length){
+  $('espera').classList.remove('hide');$('grid').classList.add('hide');$('pg').textContent='';
+  $('et').textContent=activo?'¡Que comience el sorteo!':'Muy pronto…';
+  $('et2').textContent=activo?'Los ganadores aparecerán aquí':'El sorteo comenzará en unos momentos';
+  lista=[];
+ }else{
+  $('espera').classList.add('hide');$('grid').classList.remove('hide');
+  lista=gan;if(!mostrando){if(nuevos.length)pag=0;render();}
+ }
+ spot();
+}).catch(function(){});}
+poll();setInterval(poll,3000);
+setInterval(function(){if(!mostrando&&lista.length>PP){pag=(pag+1)%Math.ceil(lista.length/PP);render();}},10000);
+%NIEVE%
+</script></body></html>""".replace("%CSS%", CSS).replace("%LUCES%", LUCES).replace("%NIEVE%", NIEVE_JS)
+
 ADMIN = """<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><base href="%BASE%"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Admin Rifa</title><style>%CSS%
 .wrap{max-width:720px}.card{text-align:left;margin-bottom:16px}.row{display:flex;gap:10px;flex-wrap:wrap}.row button{flex:1;min-width:150px}
@@ -385,17 +510,21 @@ button.act{background:#15803d}button.danger{background:#b91c1c}.card{padding-top
 <textarea id="tp" placeholder="Pantalla 50 pulgadas&#10;5x Tarjeta de regalo $500"></textarea><button id="bp">Guardar premios</button><pre id="rp" class="hide"></pre></div>
 <div class="card"><h2>3. Control del evento</h2><div class="row">
 <button class="sec" data-f="cerrada">Cerrar (en espera)</button><button class="act" data-f="boletos">Abrir entrega de boletos</button><button class="danger" data-f="revelado">Abrir revelado (sortea)</button></div>
-<p class="muted">«Abrir revelado» realiza el sorteo al azar entre quienes ya reclamaron su boleto y no se puede repetir.</p><pre id="rf" class="hide"></pre></div>
+<p class="muted">«Abrir revelado» realiza el sorteo al azar entre todos los participantes registrados (hayan reclamado su boleto o no) y no se puede repetir.</p><pre id="rf" class="hide"></pre></div>
 <div class="card"><h2>4. Pantalla del evento y resultados</h2><div class="row"><button class="sec" onclick="window.open('qr','_blank')">Abrir pantalla con QR</button>
 <button class="sec" onclick="location='admin/api/ganadores.csv'">Descargar resultados (.csv)</button></div>
 <p class="muted">URL que lleva el QR (debe ser accesible desde los teléfonos):</p><input type="text" id="url" style="font-size:15px"><button id="bu" class="sec">Guardar URL</button></div>
+<div class="card"><h2>5. Pantalla del sorteo (proyector)</h2><div class="row"><button class="sec" onclick="window.open('sorteo','_blank')">Abrir pantalla del sorteo</button></div>
+<p class="muted">Quien rasca su boleto en el celular aparece solo en la pantalla. Para quienes no tienen celular, revela ganadores desde aquí:</p>
+<div class="row"><button class="act" data-p="siguiente" data-n="1">Revelar 1 ganador</button><button class="act" data-p="siguiente" data-n="5">Revelar 5</button><button class="act" data-p="todos">Revelar todos</button></div>
+<div class="row"><button class="sec" data-p="ocultar">Ocultar los revelados desde aquí</button></div><pre id="rpa" class="hide"></pre></div>
 <div class="card"><h2>Reiniciar sorteo</h2><p class="muted">Borra premios asignados y resultados de rascado. Los boletos se conservan.</p><button id="br" class="danger">Reiniciar sorteo</button></div>
 </div></div><script>
 var $=function(i){return document.getElementById(i)};
 function api(u,b,m){return fetch(u,{method:m||'POST',headers:{'Content-Type':'application/json'},body:b===undefined?undefined:JSON.stringify(b)}).then(function(r){if(r.status===401){location.reload();}return r.json()});}
 function show(id,o){var e=$(id);e.classList.remove('hide');e.textContent=typeof o==='string'?o:JSON.stringify(o,null,1);}
 function cargar(){fetch('admin/api/resumen').then(function(r){return r.json()}).then(function(s){
- $('kv').innerHTML='<span>Boletos registrados</span><b>'+s.registrados+'</b><span>Ya reclamaron su boleto</span><b>'+s.reclamados+'</b><span>Premios cargados</span><b>'+s.premios+'</b><span>Ganadores asignados</span><b>'+s.ganadores+'</b><span>Ya rascaron</span><b>'+s.rascados+'</b><span>Sorteo realizado</span><b>'+(s.sorteo?'Sí':'No')+'</b>';
+ $('kv').innerHTML='<span>Boletos registrados</span><b>'+s.registrados+'</b><span>Ya reclamaron su boleto</span><b>'+s.reclamados+'</b><span>Premios cargados</span><b>'+s.premios+'</b><span>Ganadores asignados</span><b>'+s.ganadores+'</b><span>Ya rascaron</span><b>'+s.rascados+'</b><span>Visibles en la pantalla</span><b>'+s.en_pantalla+' de '+s.ganadores+'</b><span>Sorteo realizado</span><b>'+(s.sorteo?'Sí':'No')+'</b>';
  $('faseTxt').textContent='Fase actual: '+({cerrada:'en espera',boletos:'entrega de boletos',revelado:'revelado'}[s.fase]);if(document.activeElement!==$('url'))$('url').value=s.url;});}
 $('bl').onclick=function(){api('admin/login',{password:$('pw').value}).then(function(r){if(r.ok){location.reload();}else{$('el').textContent='Contraseña incorrecta';}});};
 $('pw').onkeydown=function(e){if(e.key==='Enter')$('bl').click();};
@@ -404,8 +533,12 @@ $('bp').onclick=function(){api('admin/api/premios',{texto:$('tp').value}).then(f
 $('bu').onclick=function(){api('admin/api/url',{url:$('url').value}).then(function(r){show('rf',r);cargar();});};
 $('br').onclick=function(){if(confirm('¿Reiniciar el sorteo? Se borran los premios asignados.'))api('admin/api/reiniciar',{}).then(function(r){show('rf',r);cargar();});};
 document.querySelectorAll('[data-f]').forEach(function(b){b.onclick=function(){var f=b.getAttribute('data-f');
- if(f==='revelado'&&!confirm('Se realizará el sorteo entre quienes ya reclamaron su boleto. ¿Continuar?'))return;
+ if(f==='revelado'&&!confirm('Se realizará el sorteo entre todos los participantes registrados. ¿Continuar?'))return;
  api('admin/api/fase',{fase:f}).then(function(r){show('rf',r);cargar();});};});
+document.querySelectorAll('[data-p]').forEach(function(b){b.onclick=function(){var a=b.getAttribute('data-p');
+ if(a==='todos'&&!confirm('¿Mostrar a todos los ganadores en la pantalla?'))return;
+ if(a==='ocultar'&&!confirm('¿Ocultar a los ganadores revelados desde aquí? Quienes rascaron en su celular seguirán visibles.'))return;
+ api('admin/api/pantalla',{accion:a,n:parseInt(b.getAttribute('data-n')||'1',10)}).then(function(r){show('rpa',r);cargar();});};});
 fetch('admin/api/resumen').then(function(r){if(r.status===401){$('login').classList.remove('hide');}else{$('panel').classList.remove('hide');cargar();setInterval(cargar,5000);}});
 </script></body></html>""".replace("%CSS%", CSS).replace("%LUCES%", LUCES)
 
@@ -475,6 +608,10 @@ class H(BaseHTTPRequestHandler):
             elif p == "/api/estado":
                 with db() as c:
                     self._json({"fase": cfg(c, "fase"), "url": cfg(c, "url")})
+            elif p == "/api/sorteo":
+                self._json(sorteo_publico())
+            elif p == "/sorteo":
+                self._send(200, PANTALLA_SORTEO.replace("%BASE%", self._base()))
             elif p.startswith("/static/") and p[8:] in self.STATIC:
                 with open(os.path.join(BASE, "static", p[8:]), "rb") as f:
                     self._send(200, f.read(), self.STATIC[p[8:]], {"Cache-Control": "public, max-age=86400"})
@@ -541,6 +678,8 @@ class H(BaseHTTPRequestHandler):
             return self._json({"ok": True, **importar_csv(d.get("csv", ""))})
         if p == "/admin/api/premios":
             return self._json({"ok": True, "premios": guardar_premios(d.get("texto", ""))})
+        if p == "/admin/api/pantalla":
+            return self._json({"ok": True, **pantalla(d.get("accion"), d.get("n"))})
         if p == "/admin/api/url":
             u = str(d.get("url", "")).strip()
             if not u.startswith("http"):
@@ -562,7 +701,7 @@ class H(BaseHTTPRequestHandler):
             return self._json(res)
         if p == "/admin/api/reiniciar":
             with WRITE_LOCK, db() as c:
-                c.execute("UPDATE empleados SET premio=NULL, rascado_en=NULL")
+                c.execute("UPDATE empleados SET premio=NULL, rascado_en=NULL, pantalla_en=NULL")
                 set_cfg(c, "sorteo", "0")
                 set_cfg(c, "fase", "boletos")
             return self._json({"ok": True, "msg": "Sorteo reiniciado; fase: entrega de boletos"})
@@ -592,14 +731,12 @@ class H(BaseHTTPRequestHandler):
         if p == "/api/premio":
             if fase != "revelado":
                 return self._json({"ok": False, "msg": "Aún no se abre el revelado. Espera el aviso de los organizadores."})
-            if e["entregado_en"] is None:
-                return self._json({"ok": False, "msg": "Tu boleto no se entregó durante la etapa de entrega, por lo que no participa en este sorteo. Acércate con el personal del evento."})
             return self._json({"ok": True, "nombre": enmascarar(e["nombre"]), "boleto": boleto_txt(e["boleto"]),
                                "premio": e["premio"], "rascado": e["rascado_en"] is not None})
         if p == "/api/rascado":
             with WRITE_LOCK, db() as c:
-                c.execute("UPDATE empleados SET rascado_en=? WHERE nomina=? AND entregado_en IS NOT NULL AND rascado_en IS NULL",
-                          (now(), nomina))
+                c.execute("UPDATE empleados SET rascado_en=? WHERE nomina=? AND premio IS NOT NULL AND rascado_en IS NULL",
+                          (now_ms(), nomina))
             return self._json({"ok": True})
         self._json({"ok": False}, 404)
 

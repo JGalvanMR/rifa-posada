@@ -9,7 +9,7 @@ Un solo archivo (`app.py`), Python 3.6+ con biblioteca estándar y SQLite. La ú
 1. **Registro (app móvil):** al llegar, cada empleado escanea su credencial y recibe un número de boleto. La app exporta «Participantes con boleto (.csv)».
 2. **Carga (panel `/admin`):** se sube ese CSV (manual, cuantas veces haga falta; no duplica) y la lista de premios.
 3. **Entrega de boletos:** el organizador abre la fase «boletos». Los empleados escanean el QR de la pantalla (`/qr`), capturan su nómina, confirman su nombre y reciben su boleto.
-4. **Revelado:** el organizador abre «revelado». El servidor sortea al azar los premios entre quienes ya reclamaron su boleto (una sola vez). Los empleados vuelven a escanear el mismo QR y rascan su boleto en pantalla.
+4. **Revelado:** el organizador abre «revelado». El servidor sortea al azar los premios entre todos los participantes registrados, hayan reclamado su boleto o no (una sola vez). Los empleados vuelven a escanear el mismo QR y rascan su boleto en el celular. Para quienes no tienen celular o señal, la pantalla `/sorteo` se proyecta y muestra los ganadores: aparecen solos al rascar en el celular, o los revela el organizador desde el panel (1, 5 o todos).
 
 ## Diseño
 
@@ -24,6 +24,8 @@ Todo se sirve desde `static/` (logotipos, `roboto.woff2` —Apache 2.0— y `pac
 | `/` | Página pública del empleado |
 | `/static/*` | Logotipos y fuentes (lista fija de archivos) |
 | `/qr` | Pantalla con el QR para proyectar (se actualiza según la fase) |
+| `/sorteo` | Pantalla de resultados para proyectar. Solo muestra ganadores en fase «revelado» y ya revelados (rascados en celular o revelados desde el panel) |
+| `/api/sorteo` | Datos de esa pantalla (público; incluye nombre completo de los ganadores visibles) |
 | `/admin` | Panel de administración (contraseña) |
 
 ## Formato del CSV de participantes
@@ -33,7 +35,7 @@ Si un boleto ya está asignado a otra nómina, el servidor asigna el siguiente d
 
 ## Premios
 
-Un premio por línea. Para repetir: `5x Tarjeta de regalo`. Cada empleado recibe como máximo un premio. Si hay menos boletos reclamados que premios, el resto queda sin asignar.
+Un premio por línea. Para repetir: `5x Tarjeta de regalo`. Cada empleado recibe como máximo un premio. Si hay menos participantes registrados que premios, el resto queda sin asignar.
 
 ## Ejecución
 
